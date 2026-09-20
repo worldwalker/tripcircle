@@ -1,3 +1,4 @@
+import { BudgetController } from "../controllers/budget.controller.js";
 import { Router } from "express";
 import { TripsController } from "../controllers/trips.controller.js";
 import { requireAuth, type AuthenticatedRequest } from "../middleware/requireAuth.js";
@@ -21,3 +22,13 @@ tripsRouter.post("/current/vote", (request, response) => (
 tripsRouter.delete("/current", (request, response) => (
   TripsController.destroy(request as AuthenticatedRequest, response)
 ));
+
+tripsRouter.get("/:slug/budget", (request, response) => BudgetController.handle(request as unknown as AuthenticatedRequest, response, "read"));
+
+tripsRouter.patch("/:slug/budget", (request, response) => BudgetController.handle(request as unknown as AuthenticatedRequest, response, "settings"));
+
+tripsRouter.post("/:slug/expenses", (request, response) => BudgetController.handle(request as unknown as AuthenticatedRequest, response, "add"));
+
+tripsRouter.patch("/:slug/expenses/:expenseId", (request, response) => BudgetController.handle(request as unknown as AuthenticatedRequest, response, "edit"));
+
+tripsRouter.delete("/:slug/expenses/:expenseId", (request, response) => BudgetController.handle(request as unknown as AuthenticatedRequest, response, "delete"));

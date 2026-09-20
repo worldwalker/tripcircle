@@ -1,3 +1,4 @@
+import type { BudgetLedger } from "./shared/budget.js";
 export type Plan = {
   id: string;
   time: string;
@@ -17,6 +18,7 @@ export type TripDocument = {
   destinations: string[];
   travelers: string[];
   memberEmails: string[];
+  budgetLedger?: BudgetLedger;
   budget: {
     total: number;
     target: number;

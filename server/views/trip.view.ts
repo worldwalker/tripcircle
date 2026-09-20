@@ -1,3 +1,5 @@
+import { ledgerFor } from "../models/budget.model.js";
+import { budgetView } from "./budget.view.js";
 import type { Plan, TripDocument, Vote } from "../types.js";
 
 export function tripView(trip: TripDocument, email: string) {
@@ -11,13 +13,23 @@ export function tripView(trip: TripDocument, email: string) {
   }, {});
   const winningChoice = Object.entries(totals).sort((a, b) => b[1] - a[1])[0]?.[0] ?? options[0];
 
+  const budgetSummary = budgetView(ledgerFor(trip));
+
   return {
     slug: trip.slug,
     name: trip.name,
     dates: trip.dates,
     destinations: trip.destinations,
     travelers: trip.travelers,
-    budget: trip.budget,
+    budget: {
+      currency: budgetSummary.currency,
+      total: budgetSummary.totalMinor / 100,
+      target: budgetSummary.targetMinor === null ? null : budgetSummary.targetMinor / 100,
+      transport: budgetSummary.categoryTotals.transport / 100,
+      stays: budgetSummary.categoryTotals.stays / 100,
+      plansAndFood: (budgetSummary.categoryTotals.food + budgetSummary.categoryTotals.activities + budgetSummary.categoryTotals.other) / 100,
+    },
+    budgetSummary,
     plans,
     vote: {
       question: trip.voteQuestion ?? "Where should we stay in Kyoto?",

@@ -66,6 +66,7 @@ function newTripDocument(user: AuthUser, fields: ReturnType<typeof parseCreateBo
     destinations: fields.destinations,
     travelers: [initials(user.name)],
     memberEmails: [user.email],
+    budgetLedger: { currency: "USD", targetMinor: null, revision: 0, expenses: [] },
     budget: { total: 0, target: 2000, transport: 0, stays: 0, plansAndFood: 0 },
     plans: [],
     voteQuestion: fields.voteQuestion,

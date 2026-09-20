@@ -1,5 +1,8 @@
 "use client";
 
+import BudgetPanel from "./budget-panel";
+import type { BudgetSummary, Currency } from "../server/shared/budget";
+
 import { FormEvent, useEffect, useState } from "react";
 
 type Plan = {
@@ -18,9 +21,11 @@ type Trip = {
   dates: string;
   destinations: string[];
   travelers: string[];
+  budgetSummary: BudgetSummary;
   budget: {
+    currency: Currency;
     total: number;
-    target: number;
+    target: number | null;
     transport: number;
     stays: number;
     plansAndFood: number;
@@ -369,15 +374,7 @@ export default function Home() {
             <button type="button" className="card-button" onClick={() => setModal("vote")} disabled={voted}>{voted ? "Vote recorded" : "Cast your vote"}<span>{voted ? "✓" : "→"}</span></button>
           </article>
 
-          <article className="budget-card" id="expenses">
-            <div className="card-label"><span>TRIP BUDGET</span><small>Per person</small></div>
-            <div className="budget-total"><small>Estimated</small><strong>${trip.budget.total.toLocaleString()}</strong></div>
-            <div className="budget-row"><span>Transport</span><strong>${trip.budget.transport}</strong></div>
-            <div className="budget-row"><span>Stays</span><strong>${trip.budget.stays}</strong></div>
-            <div className="budget-row"><span>Plans & food</span><strong>${trip.budget.plansAndFood}</strong></div>
-            <div className="budget-meter"><span style={{ width: `${trip.budget.total / trip.budget.target * 100}%` }} /></div>
-            <p>${trip.budget.target - trip.budget.total} under the group target</p>
-          </article>
+          <BudgetPanel key={trip.slug} slug={trip.slug} initial={trip.budgetSummary} />
         </section>
 
         <section className="itinerary-section" id="itinerary">

@@ -201,3 +201,24 @@ h1 { margin-bottom: 0; font-family: Georgia, 'Times New Roman', serif; font-size
 @media (prefers-reduced-motion: reduce) {
   * { scroll-behavior: auto !important; transition: none !important; }
 }
+
+.budget-actions { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; margin-top: 22px; }
+.budget-card > .budget-over { color: #a13424; font-weight: 600; }
+.expense-list { margin-top: 26px; max-height: 380px; overflow-y: auto; }
+.expense-list h3 { font-size: 15px; }
+.expense-list > p { color: var(--muted); font-size: 13px; }
+.expense-row { display: flex; justify-content: space-between; gap: 16px; padding: 15px 0; border-top: 1px solid #d5d3c8; font-size: 13px; }
+.expense-row > div { min-width: 0; }
+.expense-row strong, .expense-row p { overflow-wrap: anywhere; }
+.expense-row small { display: block; margin-top: 5px; color: var(--muted); font-size: 11px; }
+.expense-row p { margin: 6px 0 0; color: var(--muted); white-space: pre-wrap; }
+.expense-controls { text-align: right; flex-shrink: 0; }
+.expense-controls button { border: 0; background: transparent; padding: 9px 0 5px 12px; color: var(--green); cursor: pointer; font-size: 12px; }
+.budget-modal { max-height: 90dvh; overflow-y: auto; }
+.budget-modal select, .budget-modal textarea { width: 100%; border: 1px solid #cacdc4; border-radius: 11px; background: white; padding: 12px; color: var(--ink); font: inherit; }
+.budget-modal textarea { resize: vertical; }
+.budget-modal .field-hint { text-align: left; line-height: 1.5; }
+.budget-total strong { overflow-wrap: anywhere; min-width: 0; text-align: right; }
+@media (max-width: 480px) { .budget-total strong { font-size: 27px; } .expense-row { flex-wrap: wrap; } .expense-controls { text-align: left; } }
+dialog.budget-modal { position: fixed; margin: auto; width: min(520px, calc(100vw - 32px)); border: 1px solid var(--line); color: var(--ink); }
+dialog.budget-modal::backdrop { background: rgba(20, 35, 28, .45); }
