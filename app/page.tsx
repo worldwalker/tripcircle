@@ -74,7 +74,7 @@ export default function Home() {
   const [loginError, setLoginError] = useState("");
   const [actionError, setActionError] = useState("");
   const [submitting, setSubmitting] = useState(false);
-  const [modal, setModal] = useState<"plan" | "vote" | "mobile" | null>(null);
+  const [modal, setModal] = useState<"trip" | "plan" | "vote" | "mobile" | null>(null);
   const [selectedVote, setSelectedVote] = useState("Gion");
   const [shared, setShared] = useState(false);
 
@@ -147,6 +147,37 @@ export default function Home() {
     setUser(null);
     setTrip(null);
     setModal(null);
+  }
+
+  async function createTrip(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    const name = String(form.get("name") || "").trim();
+    const destinations = String(form.get("destinations") || "")
+      .split(",")
+      .map((destination) => destination.trim())
+      .filter(Boolean);
+    const startDate = String(form.get("startDate") || "");
+    const endDate = String(form.get("endDate") || "");
+    const dates = startDate && endDate
+      ? `${startDate} to ${endDate}`
+      : startDate || endDate;
+
+    setSubmitting(true);
+    setActionError("");
+    try {
+      const result = await apiRequest<{ trip: Trip }>("/trips", {
+        method: "POST",
+        body: JSON.stringify({ name, destinations, dates }),
+      });
+      setTrip(result.trip);
+      setSelectedVote(result.trip.vote.selectedChoice);
+      setModal(null);
+    } catch (error) {
+      setActionError(error instanceof Error ? error.message : "Could not create that trip.");
+    } finally {
+      setSubmitting(false);
+    }
   }
 
   async function addPlan(event: FormEvent<HTMLFormElement>) {
@@ -294,7 +325,7 @@ export default function Home() {
             <span className="trip-emoji">日</span>
             <span><strong>{trip.name}</strong><small>{trip.dates}</small></span>
           </button>
-          <button type="button" className="new-trip" onClick={() => setModal("plan")}>+ Plan something new</button>
+          <button type="button" className="new-trip" onClick={() => { setActionError(""); setModal("trip"); }}>+ Plan something new</button>
         </div>
 
         <div className="profile-row">
@@ -375,11 +406,25 @@ export default function Home() {
 
       {modal === "mobile" && <button className="menu-backdrop" onClick={() => setModal(null)} aria-label="Close navigation" />}
 
-      {(modal === "plan" || modal === "vote") && (
+      {(modal === "trip" || modal === "plan" || modal === "vote") && (
         <div className="modal-backdrop">
           <section className="modal-card" role="dialog" aria-modal="true" aria-labelledby="modal-title">
             <button className="modal-close" type="button" onClick={() => setModal(null)} aria-label="Close dialog">×</button>
-            {modal === "plan" ? (
+            {modal === "trip" ? (
+              <form onSubmit={createTrip}>
+                <p className="eyebrow">NEW TRIP</p>
+                <h2 id="modal-title">Where are you going next?</h2>
+                <label>Trip name<input name="name" placeholder="Summer in Italy" minLength={2} maxLength={80} required /></label>
+                <label className="trip-destinations">Destinations<input name="destinations" placeholder="Rome, Florence, Venice" /></label>
+                <div className="field-row trip-date-fields">
+                  <label>Start date<input name="startDate" type="date" /></label>
+                  <label>End date<input name="endDate" type="date" /></label>
+                </div>
+                <p className="field-hint">Separate multiple destinations with commas.</p>
+                {actionError && <p className="login-error" role="alert">{actionError}</p>}
+                <button className="primary-button modal-submit" type="submit" disabled={submitting}>{submitting ? "Creating…" : "Create trip"}</button>
+              </form>
+            ) : modal === "plan" ? (
               <form onSubmit={addPlan}>
                 <p className="eyebrow">ADD TO ITINERARY</p>
                 <h2 id="modal-title">What should the group do?</h2>

@@ -106,6 +106,9 @@ h1 { margin-bottom: 0; font-family: Georgia, 'Times New Roman', serif; font-size
 .modal-card input:not([type="radio"]) { width: 100%; min-height: 47px; border: 1px solid #cacdc4; border-radius: 11px; background: white; padding: 0 13px; outline: none; color: var(--ink); }
 .modal-card input:focus { border-color: var(--green); box-shadow: 0 0 0 3px rgba(23,63,51,.1); }
 .field-row { display: grid; grid-template-columns: .7fr 1.3fr; gap: 12px; margin-top: 15px; }
+.trip-destinations { margin-top: 15px; }
+.trip-date-fields { grid-template-columns: 1fr 1fr; }
+.field-hint { margin: 9px 0 0; color: var(--muted); font-size: 10px; }
 .modal-submit { width: 100%; margin-top: 24px; }
 .vote-options { display: grid; gap: 10px; }
 .vote-option { grid-template-columns: 20px 1fr !important; align-items: center; gap: 12px !important; border: 1px solid var(--line); border-radius: 13px; background: white; padding: 14px; cursor: pointer; }
