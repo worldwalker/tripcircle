@@ -15,6 +15,9 @@ export type TripDocument = {
   slug: string;
   name: string;
   dates: string;
+  startDate?: string | null;
+  endDate?: string | null;
+  detailsRevision?: number;
   destinations: string[];
   travelers: string[];
   memberEmails: string[];

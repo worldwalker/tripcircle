@@ -1,5 +1,6 @@
 "use client";
 
+import BoardIcon from "./board-icon";
 import { useRef, useState, type FormEvent } from "react";
 import { categories, categoryLabels, currencies, type BudgetSummary, type Expense } from "../server/shared/budget";
 
@@ -78,8 +79,8 @@ export default function BudgetPanel({ slug, initial }: { slug: string; initial: 
     finally { busyRef.current = false; setBusy(false); }
   }
   return <article className="budget-card" id="expenses">
-    <div className="card-label"><span>TRIP BUDGET</span><small>Whole group · {budget.currency}</small></div>
-    <div className="budget-total"><small>Spent</small><strong>{money(budget.totalMinor)}</strong></div>
+    <div className="card-label"><span><BoardIcon name="wallet" /> Trip budget</span><small>{budget.currency}</small></div>
+    <div className="budget-total"><small>Total spent by the group</small><strong>{money(budget.totalMinor)}</strong></div>
     {categories.map(category => <div className="budget-row" key={category}><span>{categoryLabels[category]}</span><strong>{money(budget.categoryTotals[category])}</strong></div>)}
     {budget.targetMinor !== null && <div className="budget-row"><span>Group limit</span><strong>{money(budget.targetMinor)}</strong></div>}
     {percent !== null && <div className="budget-meter" role="progressbar" aria-label="Budget used" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.min(percent, 100)} aria-valuetext={`${percent}% spent`}><span style={{ width: `${Math.min(percent, 100)}%` }} /></div>}
@@ -89,7 +90,7 @@ export default function BudgetPanel({ slug, initial }: { slug: string; initial: 
       <button type="button" className="text-button" onClick={e => open({ kind: "settings", revision: budget.revision }, e.currentTarget)}>{budget.targetMinor === null ? "Set budget" : "Edit budget"}</button>
       <button type="button" className="text-button" disabled={busy} onClick={() => { setError(""); void refresh().then(() => setNotice("Budget refreshed.")).catch(cause => setError(cause.message)); }}>Refresh</button>
     </div>
-    <p role="status">{notice}</p>
+    <p className="budget-notice" role="status">{notice}</p>
     {!editor && error && <p className="login-error" role="alert">{error}</p>}
     <div className="expense-list">
       <h3>Expenses</h3>

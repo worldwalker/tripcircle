@@ -32,3 +32,11 @@ tripsRouter.post("/:slug/expenses", (request, response) => BudgetController.hand
 tripsRouter.patch("/:slug/expenses/:expenseId", (request, response) => BudgetController.handle(request as unknown as AuthenticatedRequest, response, "edit"));
 
 tripsRouter.delete("/:slug/expenses/:expenseId", (request, response) => BudgetController.handle(request as unknown as AuthenticatedRequest, response, "delete"));
+
+// Keep literal /current routes above the slug route.
+tripsRouter.get("/:slug", (request, response) => (
+  TripsController.details(request as unknown as AuthenticatedRequest, response)
+));
+tripsRouter.patch("/:slug", (request, response) => (
+  TripsController.details(request as unknown as AuthenticatedRequest, response)
+));

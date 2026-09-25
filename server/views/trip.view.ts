@@ -1,3 +1,4 @@
+import { tripDates } from "../models/trip-details.js";
 import { ledgerFor } from "../models/budget.model.js";
 import { budgetView } from "./budget.view.js";
 import type { Plan, TripDocument, Vote } from "../types.js";
@@ -19,6 +20,8 @@ export function tripView(trip: TripDocument, email: string) {
     slug: trip.slug,
     name: trip.name,
     dates: trip.dates,
+    ...tripDates(trip),
+    detailsRevision: trip.detailsRevision ?? 0,
     destinations: trip.destinations,
     travelers: trip.travelers,
     budget: {

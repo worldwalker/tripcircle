@@ -1,3 +1,4 @@
+import { TripDetailsError } from "../models/trip-details.js";
 import crypto from "node:crypto";
 import type { Response } from "express";
 import type { AuthenticatedRequest } from "../middleware/requireAuth.js";
@@ -20,8 +21,24 @@ export const TripsController = {
       const trip = await TripModel.createForUser(request.user, request.body);
       response.status(201).json({ trip: tripView(trip, request.user.email) });
     } catch (error) {
-      if (error instanceof TripValidationError) {
+      if (error instanceof TripValidationError || error instanceof TripDetailsError) {
         response.status(400).json({ error: error.message });
+        return;
+      }
+      throw error;
+    }
+  },
+
+  async details(request: AuthenticatedRequest, response: Response) {
+    try {
+      const slug = String(request.params.slug);
+      const trip = request.method === "PATCH"
+        ? await TripModel.updateDetails(slug, request.user.email, request.body)
+        : await TripModel.findForMember(slug, request.user.email);
+      response.json({ trip: tripView(trip, request.user.email) });
+    } catch (error) {
+      if (error instanceof TripDetailsError) {
+        response.status(error.status).json({ error: error.message });
         return;
       }
       throw error;

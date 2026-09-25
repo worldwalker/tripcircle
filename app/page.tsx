@@ -1,6 +1,9 @@
 "use client";
 
 import BudgetPanel from "./budget-panel";
+import TripDetailsDialog, { type DetailsInput, type TripDetails } from "./trip-details-dialog";
+import HomeLanding from "./home-landing";
+import BoardIcon from "./board-icon";
 import type { BudgetSummary, Currency } from "../server/shared/budget";
 
 import { FormEvent, useEffect, useState } from "react";
@@ -15,7 +18,7 @@ type Plan = {
   statusClass: string;
 };
 
-type Trip = {
+type Trip = TripDetails & {
   slug: string;
   name: string;
   dates: string;
@@ -45,7 +48,6 @@ type Trip = {
 
 type User = { email: string; name: string };
 
-const travelers = ["SM", "AK", "LN", "RD", "JM"];
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000/api";
 
 async function apiRequest<T>(path: string, options?: RequestInit): Promise<T> {
@@ -56,7 +58,7 @@ async function apiRequest<T>(path: string, options?: RequestInit): Promise<T> {
   });
   if (!response.ok) {
     const body = await response.json().catch(() => ({ error: "Request failed." }));
-    throw new Error(body.error ?? "Request failed.");
+    throw Object.assign(new Error(body.error ?? "Request failed."), { status: response.status });
   }
   if (response.status === 204) return undefined as T;
   return response.json() as Promise<T>;
@@ -79,7 +81,7 @@ export default function Home() {
   const [loginError, setLoginError] = useState("");
   const [actionError, setActionError] = useState("");
   const [submitting, setSubmitting] = useState(false);
-  const [modal, setModal] = useState<"trip" | "plan" | "vote" | "mobile" | null>(null);
+  const [modal, setModal] = useState<"trip" | "edit-trip" | "plan" | "vote" | "mobile" | null>(null);
   const [selectedVote, setSelectedVote] = useState("Gion");
   const [shared, setShared] = useState(false);
 
@@ -154,35 +156,21 @@ export default function Home() {
     setModal(null);
   }
 
-  async function createTrip(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const form = new FormData(event.currentTarget);
-    const name = String(form.get("name") || "").trim();
-    const destinations = String(form.get("destinations") || "")
-      .split(",")
-      .map((destination) => destination.trim())
-      .filter(Boolean);
-    const startDate = String(form.get("startDate") || "");
-    const endDate = String(form.get("endDate") || "");
-    const dates = startDate && endDate
-      ? `${startDate} to ${endDate}`
-      : startDate || endDate;
+  async function saveTrip(body: DetailsInput, slug?: string) {
+    const result = await apiRequest<{ trip: Trip }>(slug ? `/trips/${encodeURIComponent(slug)}` : "/trips", {
+      method: slug ? "PATCH" : "POST",
+      body: JSON.stringify(body),
+    });
+    setTrip(result.trip);
+    setSelectedVote(result.trip.vote.selectedChoice);
+    setModal(null);
+  }
 
-    setSubmitting(true);
-    setActionError("");
-    try {
-      const result = await apiRequest<{ trip: Trip }>("/trips", {
-        method: "POST",
-        body: JSON.stringify({ name, destinations, dates }),
-      });
-      setTrip(result.trip);
-      setSelectedVote(result.trip.vote.selectedChoice);
-      setModal(null);
-    } catch (error) {
-      setActionError(error instanceof Error ? error.message : "Could not create that trip.");
-    } finally {
-      setSubmitting(false);
-    }
+  async function reloadTrip(slug: string) {
+    const result = await apiRequest<{ trip: Trip }>(`/trips/${encodeURIComponent(slug)}`);
+    setTrip(result.trip);
+    setSelectedVote(result.trip.vote.selectedChoice);
+    return result.trip;
   }
 
   async function addPlan(event: FormEvent<HTMLFormElement>) {
@@ -243,50 +231,33 @@ export default function Home() {
 
   if (!user) {
     return (
-      <main className="auth-shell">
-        <section className="auth-story" aria-label="TripCircle introduction">
-          <div className="brand auth-brand" aria-label="TripCircle home">
-            <span className="brand-mark">tc</span><span>tripcircle</span>
-          </div>
-          <div className="auth-copy">
-            <p className="eyebrow">ONE TRIP. ONE SHARED PLAN.</p>
-            <h1>Less group chat.<br />More going places.</h1>
-            <p>Vote on the big decisions, keep every plan in one timeline, and know what everyone owes.</p>
-          </div>
-          <div className="auth-preview" aria-hidden="true">
-            <div className="preview-route"><span>Tokyo</span><i /><span>Kyoto</span><i /><span>Osaka</span></div>
-            <div className="preview-date"><small>NEXT TRIP</small><strong>12–20</strong><span>JUNE 2026</span></div>
-            <div className="preview-people">
-              <div className="avatar-stack">
-                {travelers.map((traveler, index) => <span className={`avatar avatar-${index + 1}`} key={traveler}>{traveler}</span>)}
-              </div>
-              <p>Five friends are ready</p>
-            </div>
-          </div>
-        </section>
-
-        <section className="auth-form-panel">
+      <HomeLanding onSignIn={() => {
+        setAuthMode("login");
+        setLoginError("");
+        document.getElementById("account")?.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+        document.getElementById("account-email")?.focus({ preventScroll: true });
+      }}>
           <form className="login-form" onSubmit={authMode === "signup" ? signUp : signIn}>
             <div>
-              <p className="eyebrow">{authMode === "signup" ? "START A TRIP" : "WELCOME BACK"}</p>
-              <h2>{authMode === "signup" ? "Create your account" : "Sign in to your trip"}</h2>
-              <p className="login-intro">{authMode === "signup" ? "Set up your account and start with an empty trip board." : "Enter your account details to open your trip."}</p>
+              <p className="account-kicker">{authMode === "signup" ? "Room for your whole group" : "Good to see you again"}</p>
+              <h2>{authMode === "signup" ? "Your next adventure?" : "Welcome back."}</h2>
+              <p className="login-intro">{authMode === "signup" ? "Create an account and plan your first trip together." : "Sign in to pick up where your plans left off."}</p>
             </div>
 
             {authMode === "signup" && (
               <label>Your name
-                <input name="name" type="text" autoComplete="name" minLength={2} maxLength={80} required />
+                <input name="name" type="text" placeholder="e.g. Alex Morgan" autoComplete="name" minLength={2} maxLength={80} required />
               </label>
             )}
             <label>Email address
-              <input name="email" type="email" autoComplete="email" required />
+              <input id="account-email" name="email" type="email" placeholder="you@example.com" autoComplete="email" required />
             </label>
             <label>Password
               <input name="password" type="password" placeholder={authMode === "signup" ? "At least 8 characters" : "Enter your password"} autoComplete={authMode === "signup" ? "new-password" : "current-password"} minLength={authMode === "signup" ? 8 : undefined} maxLength={72} required />
             </label>
             {loginError && <p className="login-error" role="alert">{loginError}</p>}
             <button className="primary-button login-button" type="submit" disabled={submitting}>
-              {submitting ? (authMode === "signup" ? "Creating account…" : "Signing in…") : (authMode === "signup" ? "Create account" : "Open my trip")} <span>→</span>
+              {submitting ? (authMode === "signup" ? "Creating account…" : "Signing in…") : (authMode === "signup" ? "Create account" : "Open my trip")}
             </button>
 
             <p className="auth-switch">
@@ -296,9 +267,7 @@ export default function Home() {
               </button>
             </p>
           </form>
-          <p className="local-note">Your password is hashed before it is stored.</p>
-        </section>
-      </main>
+      </HomeLanding>
     );
   }
 
@@ -309,27 +278,27 @@ export default function Home() {
   const voted = trip.vote.hasVoted;
 
   return (
-    <main className="app-shell">
+    <main className="app-shell trip-board">
       <aside className={`sidebar ${modal === "mobile" ? "mobile-open" : ""}`}>
         <a className="brand" href="#overview" onClick={() => setModal(null)} aria-label="TripCircle home">
-          <span className="brand-mark">tc</span>
-          <span>tripcircle</span>
+          <span className="board-brand-mark"><BoardIcon name="compass" /></span>
+          <span>tripcircle.</span>
         </a>
         <button className="close-menu" type="button" onClick={() => setModal(null)} aria-label="Close navigation">×</button>
 
         <nav className="main-nav" aria-label="Trip navigation">
-          <a className="nav-item active" href="#overview" onClick={() => setModal(null)}><span aria-hidden="true">⌂</span> Trip board</a>
-          <a className="nav-item" href="#itinerary" onClick={() => setModal(null)}><span aria-hidden="true">≡</span> Itinerary</a>
-          <a className="nav-item" href="#votes" onClick={() => setModal(null)}><span aria-hidden="true">✓</span> Votes<span className="nav-count">{trip.vote.totalTravelers - trip.vote.count}</span></a>
-          <a className="nav-item" href="#expenses" onClick={() => setModal(null)}><span aria-hidden="true">$</span> Expenses</a>
+          <a className="nav-item active" href="#overview" onClick={() => setModal(null)}><BoardIcon name="board" /> Trip board</a>
+          <a className="nav-item" href="#itinerary" onClick={() => setModal(null)}><BoardIcon name="route" /> Itinerary</a>
+          <a className="nav-item" href="#votes" onClick={() => setModal(null)}><BoardIcon name="vote" /> Votes<span className="nav-count">{Math.max(0, trip.vote.totalTravelers - trip.vote.count)}</span></a>
+          <a className="nav-item" href="#expenses" onClick={() => setModal(null)}><BoardIcon name="wallet" /> Expenses</a>
         </nav>
 
         <div className="trip-switcher">
           <p>Your trips</p>
-          <button type="button" className="trip-row current">
-            <span className="trip-emoji">日</span>
-            <span><strong>{trip.name}</strong><small>{trip.dates}</small></span>
-          </button>
+          <a href="#overview" className="trip-row current" onClick={() => setModal(null)}>
+            <span className="trip-emoji"><BoardIcon name="compass" /></span>
+            <span><strong>{trip.name}</strong><small>{trip.dates || "Dates to be decided"}</small></span>
+          </a>
           <button type="button" className="new-trip" onClick={() => { setActionError(""); setModal("trip"); }}>+ Plan something new</button>
         </div>
 
@@ -341,51 +310,41 @@ export default function Home() {
       </aside>
 
       <section className="workspace" id="overview">
-        <header className="topbar">
-          <button className="mobile-brand" type="button" onClick={() => setModal("mobile")} aria-label="Open navigation">tc</button>
-          <div>
-            <p className="eyebrow">UPCOMING TRIP</p>
-            <h1>{trip.name}</h1>
-          </div>
-          <div className="topbar-actions">
-            <div className="avatar-stack" aria-label={`${trip.travelers.length} travelers`}>
-              {trip.travelers.map((traveler, index) => <span className={`avatar avatar-${index + 1}`} key={traveler}>{traveler}</span>)}
-            </div>
-            <button className="secondary-button" type="button" onClick={shareTrip}>{shared ? "Link copied" : "Share trip"}</button>
-            <button className="primary-button" type="button" onClick={() => setModal("plan")}>+ Add plan</button>
-          </div>
+        <header className="board-toolbar">
+          <div><button className="mobile-brand" type="button" onClick={() => setModal("mobile")} aria-label="Open navigation"><BoardIcon name="board" /></button><span>Your workspace</span><span className="board-breadcrumb" aria-hidden="true">/</span><strong>Trip board</strong></div>
+          <button className="secondary-button" type="button" onClick={shareTrip}>{shared ? "Link copied" : "Share trip"}</button>
         </header>
 
-        <div className="trip-meta">
-          <span>{trip.dates}</span><i aria-hidden="true" />
-          <span>{trip.destinations.join(" · ")}</span><i aria-hidden="true" />
-          <span>{trip.travelers.length} travelers</span>
-        </div>
-
-        <section className="decision-grid" aria-label="Trip decisions">
-          <article className={`decision-card ${voted ? "vote-complete" : ""}`} id="votes">
-            <div className="card-label"><span>{voted ? "VOTE COMPLETE" : "OPEN VOTE"}</span><small>{trip.vote.count === trip.vote.totalTravelers ? "Everyone voted" : "Closes tomorrow"}</small></div>
-            <h2>{voted ? `${trip.vote.winningChoice} wins the group vote` : trip.vote.question}</h2>
-            <p>{voted ? "The decision is saved on your trip board." : "Choose what the group should tackle first."}</p>
-            <div className="vote-progress">
-              <div><strong>{trip.vote.count} of {trip.vote.totalTravelers}</strong><span>have voted</span></div>
-              <div className="progress-track"><span style={{ width: `${trip.vote.count / trip.vote.totalTravelers * 100}%` }} /></div>
+        <section className="board-trip-heading" aria-labelledby="trip-title">
+          <div className="board-trip-copy">
+            <p>All your people. One shared plan.</p>
+            <div className="board-trip-title-row">
+              <h1 id="trip-title">{trip.name}</h1>
+              <button type="button" className="secondary-button" onClick={() => setModal("edit-trip")}>Edit trip</button>
             </div>
-            <button type="button" className="card-button" onClick={() => setModal("vote")} disabled={voted}>{voted ? "Vote recorded" : "Cast your vote"}<span>{voted ? "✓" : "→"}</span></button>
-          </article>
-
-          <BudgetPanel key={trip.slug} slug={trip.slug} initial={trip.budgetSummary} />
+            <div className="board-trip-facts">
+              <span><BoardIcon name="calendar" />{trip.dates || "Dates to be decided"}</span>
+              <span><BoardIcon name="people" />{trip.travelers.length} {trip.travelers.length === 1 ? "traveler" : "travelers"}</span>
+            </div>
+            <div className="board-destinations" aria-label="Trip destinations">
+              <BoardIcon name="route" />
+              {trip.destinations.length ? trip.destinations.map((destination, index) => <span key={`${destination}-${index}`}>{index > 0 && <i aria-hidden="true" />}{destination}</span>) : <span>The destination is still open</span>}
+            </div>
+          </div>
+          <div className="board-trip-image" role="img" aria-label="A boat on a mountain lake" />
         </section>
 
+        <div className="board-section-bar"><div><h2>Make room for the good days.</h2><p>Your plans and group decisions, all together.</p></div><button className="primary-button" type="button" onClick={() => { setActionError(""); setModal("plan"); }}><BoardIcon name="plus" /> Add plan</button></div>
+        <div className="board-columns">
         <section className="itinerary-section" id="itinerary">
           <div className="section-heading">
-            <div><p className="eyebrow">ITINERARY</p><h2>Your plans</h2></div>
-            <button type="button" className="text-button" onClick={() => setModal("plan")}>Add another plan +</button>
+            <div><span className="board-panel-icon"><BoardIcon name="route" /></span><h2>Your itinerary</h2></div><span className="board-plan-count">{trip.plans.length} {trip.plans.length === 1 ? "plan" : "plans"}</span>
+
           </div>
           <div className="timeline" aria-live="polite">
             {trip.plans.length === 0 ? (
               <div className="empty-timeline">
-                <p>No plans yet.</p>
+                <span className="empty-plan-icon"><BoardIcon name="route" /></span><h3>A good trip starts with one plan.</h3><p>A place to visit, a meal together, a train to catch.<br />Add the first thing you want to do.</p>
                 <button type="button" onClick={() => setModal("plan")}>Add the first plan</button>
               </div>
             ) : (
@@ -399,29 +358,36 @@ export default function Home() {
             )}
           </div>
         </section>
+        <section className="decision-grid" aria-label="Trip decisions">
+          <article className={`decision-card ${voted ? "vote-complete" : ""}`} id="votes">
+            <div className="card-label"><span><BoardIcon name="vote" /> Group decision</span><small>{trip.vote.count >= trip.vote.totalTravelers && trip.vote.totalTravelers > 0 ? "Everyone voted" : voted ? "Vote recorded" : "Open vote"}</small></div>
+            <h2>{voted ? `You voted for ${trip.vote.selectedChoice}` : trip.vote.question}</h2>
+            <p>{voted ? "Your choice is saved. Keep planning with the group." : "Choose what the group should tackle first."}</p>
+            <div className="vote-progress">
+              <div><strong>{trip.vote.count} of {trip.vote.totalTravelers}</strong><span>have voted</span></div>
+              <div className="progress-track"><span style={{ width: `${trip.vote.totalTravelers > 0 ? Math.min(100, trip.vote.count / trip.vote.totalTravelers * 100) : 0}%` }} /></div>
+            </div>
+            <button type="button" className="card-button" onClick={() => setModal("vote")} disabled={voted}>{voted ? "Vote recorded" : "Cast your vote"}</button>
+          </article>
+
+          <BudgetPanel key={trip.slug} slug={trip.slug} initial={trip.budgetSummary} />
+        </section>
+
+        </div>
       </section>
 
       {modal === "mobile" && <button className="menu-backdrop" onClick={() => setModal(null)} aria-label="Close navigation" />}
 
-      {(modal === "trip" || modal === "plan" || modal === "vote") && (
+      {(modal === "trip" || modal === "edit-trip") && (
+        <TripDetailsDialog initial={modal === "edit-trip" ? trip : undefined}
+          onSave={saveTrip} onReload={reloadTrip} onClose={() => setModal(null)} />
+      )}
+
+      {(modal === "plan" || modal === "vote") && (
         <div className="modal-backdrop">
           <section className="modal-card" role="dialog" aria-modal="true" aria-labelledby="modal-title">
             <button className="modal-close" type="button" onClick={() => setModal(null)} aria-label="Close dialog">×</button>
-            {modal === "trip" ? (
-              <form onSubmit={createTrip}>
-                <p className="eyebrow">NEW TRIP</p>
-                <h2 id="modal-title">Where are you going next?</h2>
-                <label>Trip name<input name="name" placeholder="Summer in Italy" minLength={2} maxLength={80} required /></label>
-                <label className="trip-destinations">Destinations<input name="destinations" placeholder="Rome, Florence, Venice" /></label>
-                <div className="field-row trip-date-fields">
-                  <label>Start date<input name="startDate" type="date" /></label>
-                  <label>End date<input name="endDate" type="date" /></label>
-                </div>
-                <p className="field-hint">Separate multiple destinations with commas.</p>
-                {actionError && <p className="login-error" role="alert">{actionError}</p>}
-                <button className="primary-button modal-submit" type="submit" disabled={submitting}>{submitting ? "Creating…" : "Create trip"}</button>
-              </form>
-            ) : modal === "plan" ? (
+            {modal === "plan" ? (
               <form onSubmit={addPlan}>
                 <p className="eyebrow">ADD TO ITINERARY</p>
                 <h2 id="modal-title">What should the group do?</h2>

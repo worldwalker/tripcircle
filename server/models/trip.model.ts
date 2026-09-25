@@ -1,4 +1,5 @@
 import crypto from "node:crypto";
+import { objectBody, parseDetails, TripDetailsError } from "./trip-details.js";
 import type { WithId } from "mongodb";
 import { getDb } from "../db.js";
 import { initials } from "../lib/initials.js";
@@ -14,6 +15,8 @@ export class TripValidationError extends Error {
 export type CreateTripBody = {
   name?: unknown;
   dates?: unknown;
+  startDate?: unknown;
+  endDate?: unknown;
   destinations?: unknown;
   voteQuestion?: unknown;
   voteOptions?: unknown;
@@ -31,7 +34,8 @@ function stringList(value: unknown, fallback: string[], maxItems: number, maxLen
   return items.length > 0 ? items : fallback;
 }
 
-function parseCreateBody(body: CreateTripBody) {
+function parseCreateBody(input: CreateTripBody) {
+  const body = objectBody(input);
   const name = typeof body.name === "string" ? body.name.trim() : "";
   if (name.length < 2 || name.length > 80) {
     throw new TripValidationError("Enter a trip name between 2 and 80 characters.");
@@ -41,7 +45,7 @@ function parseCreateBody(body: CreateTripBody) {
     ? body.dates.trim().slice(0, 80)
     : "Dates not set";
 
-  const destinations = stringList(body.destinations, ["Destination not set"], 12, 80);
+  const destinations = ["Destination not set"];
 
   const voteQuestion = typeof body.voteQuestion === "string" && body.voteQuestion.trim()
     ? body.voteQuestion.trim().slice(0, 120)
@@ -55,7 +59,16 @@ function parseCreateBody(body: CreateTripBody) {
     120,
   );
 
-  return { name, dates, destinations, voteQuestion, voteOptions, voteDescriptions };
+  const structuredDates = Object.hasOwn(body, "startDate") || Object.hasOwn(body, "endDate") || !Object.hasOwn(body, "dates");
+  const details = parseDetails({
+    name,
+    ...(Object.hasOwn(body, "destinations") ? { destinations: body.destinations } : {}),
+    ...(structuredDates ? {
+      startDate: Object.hasOwn(body, "startDate") ? body.startDate : null,
+      endDate: Object.hasOwn(body, "endDate") ? body.endDate : null,
+    } : {}),
+  }, { dates: "Dates not set" });
+  return { name, dates, destinations, voteQuestion, voteOptions, voteDescriptions, ...details };
 }
 
 function newTripDocument(user: AuthUser, fields: ReturnType<typeof parseCreateBody>): TripDocument {
@@ -63,6 +76,8 @@ function newTripDocument(user: AuthUser, fields: ReturnType<typeof parseCreateBo
     slug: `trip-${crypto.randomUUID()}`,
     name: fields.name,
     dates: fields.dates,
+    ...(fields.startDate !== undefined ? { startDate: fields.startDate, endDate: fields.endDate ?? null } : {}),
+    detailsRevision: 0,
     destinations: fields.destinations,
     travelers: [initials(user.name)],
     memberEmails: [user.email],
@@ -87,6 +102,37 @@ export const TripModel = {
       { memberEmails: email },
       { sort: { createdAt: -1 } },
     );
+  },
+
+  async findForMember(slug: string, email: string) {
+    const trip = await getDb().collection<TripDocument>("trips").findOne({ slug, memberEmails: email });
+    if (!trip) throw new TripDetailsError(404, "Trip not found.");
+    return trip;
+  },
+
+  async updateDetails(slug: string, email: string, input: unknown) {
+    const trip = await this.findForMember(slug, email);
+    const body = objectBody(input);
+    const editable = ["name", "destinations", "startDate", "endDate"];
+    if (Object.keys(body).some(key => !editable.includes(key) && key !== "detailsRevision")
+      || !editable.some(key => Object.hasOwn(body, key))) {
+      throw new TripDetailsError(400, "Send only trip name, destinations or dates, with detailsRevision.");
+    }
+    if (!Number.isSafeInteger(body.detailsRevision) || Number(body.detailsRevision) < 0) {
+      throw new TripDetailsError(400, "Send a valid detailsRevision.");
+    }
+    const patch = parseDetails(body, trip);
+    const revision = trip.detailsRevision ?? 0;
+    if (body.detailsRevision !== revision) throw new TripDetailsError(409, "This trip changed. Load the latest details before saving again.");
+    const updated = await getDb().collection<TripDocument>("trips").findOneAndUpdate({
+      _id: trip._id, memberEmails: email,
+      detailsRevision: trip.detailsRevision === undefined ? { $exists: false } : revision,
+    }, { $set: { ...patch, detailsRevision: revision + 1 } }, { returnDocument: "after" });
+    if (!updated) {
+      await this.findForMember(slug, email);
+      throw new TripDetailsError(409, "This trip changed. Load the latest details before saving again.");
+    }
+    return updated;
   },
 
   async createForUser(user: AuthUser, body: CreateTripBody) {
